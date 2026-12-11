@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Factillion</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #0f172a;
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-size: 18px;
+  }
+  .screen { display: none; width: 100%; max-width: 430px; padding: 24px; text-align: center; }
+  .screen.active { display: block; }
+  h1 { margin: 0 0 12px; font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+  h2 { margin: 0 0 16px; font-size: 20px; font-weight: 700; }
+  p { margin: 0 0 20px; line-height: 1.5; }
+  .btn {
+    width: 100%; padding: 16px; margin: 8px 0; border: none; border-radius: 12px;
+    font-size: 20px; font-weight: 700; color: #fff; cursor: pointer;
+    background: #334155; transition: transform 60ms ease, opacity 60ms ease;
+    touch-action: manipulation;
+  }
+  .btn:active { transform: scale(0.98); opacity: 0.92; }
+  .btn.primary { background: #2563eb; }
+  .btn.primary:active { background: #1d4ed8; }
+  .btn.ok { background: #15803d; }
+  .btn.ok:active { background: #166534; }
+  .btn.bad { background: #b91c1c; }
+  .btn.bad:active { background: #991b1b; }
+  .players label { display: inline-block; margin: 0 12px; font-size: 20px; cursor: pointer; }
+  .players input { margin-right: 6px; transform: scale(1.3); }
+  .statement {
+    font-size: 26px; font-weight: 700; line-height: 1.4; margin: 0 0 24px;
+    min-height: 120px; display: flex; align-items: center; justify-content: center;
+    border: 2px solid #334155; border-radius: 16px; padding: 20px;
+    background: #1e293b;
+  }
+  .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .choice { width: 100%; padding: 20px 12px; border: 2px solid #334155; border-radius: 14px;
+    background: transparent; color: #f8fafc; font-size: 20px; font-weight: 700;
+    cursor: pointer; touch-action: manipulation; transition: transform 60ms ease; }
+  .choice:active { transform: scale(0.97); }
+  .choice.ok { border-color: #15803d; color: #4ade80; }
+  .choice.bad { border-color: #b91c1c; color: #fca5a5; }
+  .choice.revealed.ok { background: #14532d; border-color: #15803d; }
+  .choice.revealed.bad { background: #7f1d1d; border-color: #b91c1c; }
+  .explanation { margin-top: 16px; font-size: 17px; color: #cbd5e1; min-height: 56px; }
+  .next { margin-top: 16px; }
+  .score { font-size: 32px; font-weight: 900; margin: 12px 0 4px; }
+  .subtitle { font-size: 16px; color: #94a3b8; margin-bottom: 24px; }
+  .turn { font-size: 16px; color: #94a3b8; margin-bottom: 14px; }
+  .pass { font-size: 17px; color: #cbd5e1; margin-bottom: 20px; }
+  .footer { margin-top: 20px; font-size: 13px; color: #64748b; }
+</style>
+</head>
+<body>
+
+<div class="screen" id="start">
+  <h1>Factillion</h1>
+  <p>Elige cuántos jugadores son.</p>
+  <div class="players">
+    <label><input type="radio" name="players" value="1" checked> 1 jugador</label>
+    <label><input type="radio" name="players" value="2"> 2 jugadores</label>
+  </div>
+  <button class="btn primary" id="btnStart">Empezar</button>
+  <div class="footer">Sin imágenes externas. Datos verificables.</div>
+</div>
+
+<div class="screen" id="game">
+  <div class="turn" id="turn">Turno: Jugador 1</div>
+  <div class="statement" id="statement">Cargando&hellip;</div>
+  <div class="choice-row">
+    <button class="choice" id="btnVerdad">Verdad</button>
+    <button class="choice" id="btnMentira">Mentira</button>
+  </div>
+  <div class="explanation" id="explanation"></div>
+  <button class="btn next" id="btnNext" style="display:none">Siguiente</button>
+  <div class="footer" id="footerScore"></div>
+</div>
+
+<div class="screen" id="result">
+  <h2 id="resultTitle">Respuesta</h2>
+  <div class="statement" id="resultStatement"></div>
+  <div class="explanation" id="resultExplanation"></div>
+  <button class="btn primary" id="btnResultNext">Siguiente</button>
+</div>
+
+<div class="screen" id="end">
+  <h1 id="endTitle">Fin del juego</h1>
+  <div class="score" id="endScore">0 / 0</div>
+  <p class="subtitle" id="endSubtitle"></p>
+  <button class="btn primary" id="btnRevancha">Revancha</button>
+</div>
+
+<script>
+const STATEMENTS = [
+  { text: "El agua hierve a 100 °C al nivel del mar.", truth: true, why: "A presión atmosférica normal el agua hierve a 100 °C." },
+  { text: "La Tierra es plana.", truth: false, why: "La Tierra es un esferoide achatado, no plana." },
+  { text: "Los pingüinos vuelan.", truth: false, why: "Los pingüinos no vuelan; nadan." },
+  { text: "El corazón bombea sangre por todo el cuerpo.", truth: true, why: "El corazón impulsa la sangre a través del sistema circulatorio." },
+  { text: "El Sol gira alrededor de la Tierra.", truth: false, why: "La Tierra gira alrededor del Sol (heliocentrismo)." },
+  { text: "El oxígeno es necesario para la respiración humana.", truth: true, why: "Las células usan oxígeno para producir energía." },
+  { text: "El oro es magnético.", truth: false, why: "El oro no es magnético." },
+  { text: "El ser humano tiene 206 huesos de adulto.", truth: true, why: "Un adulto tiene 206 huesos en el esqueleto." },
+  { text: "El Ártico está en el hemisferio sur.", truth: false, why: "El Ártico está en el hemisferio norte." },
+  { text: "El diamante es la sustancia natural más dura.", truth: true, why: "El diamante tiene la máxima dureza en la escala de Mohs entre minerales naturales." },
+  { text: "Los murciélagos son ciegos.", truth: false, why: "Los murciélagos ven; además usan ecolocalización." },
+  { text: "El corazón tiene cuatro cámaras.", truth: true, why: "Dos aurículas y dos ventrículos." },
+  { text: "La luna tiene luz propia.", truth: false, why: "La luna refleja la luz del Sol." },
+  { text: "El agua cubre cerca del 71 % de la Tierra.", truth: true, why: "Los océanos ocupan aproximadamente el 71 % de la superficie." },
+  { text: "El hierro se oxida con el oxígeno y la humedad.", truth: true, why: "Se forma óxido de hierro (herrumbre)." }
+];
+
+let players = 1;
+let current = 0;
+let scores = [0, 0];
+let turn = 0;
+
+const $ = id => document.getElementById(id);
+const show = id => { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); };
+
+function titleFor(pct) {
+  if (pct === 100) return "Máquina de hechos";
+  if (pct >= 80) return "Sabe de todo";
+  if (pct >= 60) return "Bien informado";
+  if (pct >= 40) return "A medias";
+  return "Sigue aprendiendo";
+}
+
+function startGame() {
+  players = parseInt(document.querySelector('input[name="players"]:checked').value, 10);
+  scores = [0, 0];
+  turn = 0;
+  current = 0;
+  $('footerScore').textContent = "";
+  show('game');
+  nextStatement();
+}
+
+function nextStatement() {
+  if (current >= STATEMENTS.length) { endGame(); return; }
+  $('btnVerdad').className = "choice";
+  $('btnMentira').className = "choice";
+  $('btnVerdad').disabled = false;
+  $('btnMentira').disabled = false;
+  $('btnNext').style.display = "none";
+  $('turn').textContent = players === 2 ? `Turno: Jugador ${turn + 1}` : "";
+  $('statement').textContent = STATEMENTS[current].text;
+  $('explanation').textContent = "";
+  show('game');
+}
+
+function choose(truth) {
+  const s = STATEMENTS[current];
+  const correct = s.truth === truth;
+  if (players === 1) scores[0] += correct ? 1 : 0;
+  else scores[turn] += correct ? 1 : 0;
+
+  $('btnVerdad').classList.add('revealed', s.truth ? 'ok' : 'bad');
+  $('btnMentira').classList.add('revealed', !s.truth ? 'ok' : 'bad');
+  $('btnVerdad').disabled = true;
+  $('btnMentira').disabled = true;
+  $('explanation').textContent = s.why;
+  $('explanation').style.color = correct ? "#4ade80" : "#fca5a5";
+
+  $('btnNext').onclick = () => {
+    current++;
+    if (players === 2) turn = (turn + 1) % 2;
+    nextStatement();
+  };
+  $('btnNext').style.display = "block";
+}
+
+function endGame() {
+  const total = STATEMENTS.length;
+  const score = players === 1 ? scores[0] : scores[0] + scores[1];
+  const pct = Math.round((score / total) * 100);
+  $('endTitle').textContent = players === 1 ? "Fin del juego" : "Fin del juego";
+  $('endScore').textContent = players === 1 ? `${score} / ${total}` : `Jugador 1: ${scores[0]}  Jugador 2: ${scores[1]}`;
+  $('endSubtitle').textContent = `${titleFor(pct)} — ${pct}%`;
+  show('end');
+}
+
+$('btnStart').onclick = startGame;
+$('btnVerdad').onclick = () => choose(true);
+$('btnMentira').onclick = () => choose(false);
+$('btnRevancha').onclick = startGame;
+
+</script>
+</body>
+</html>
