@@ -2,104 +2,138 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Factillion</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; padding: 0; height: 100%; }
+  * { box-sizing: border-box; }
   body {
+    --panel: #1e293b;
+    --border: #64748b;
+    margin: 0;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background: #0f172a;
     color: #f8fafc;
+    font-size: 18px;
+  }
+  body[data-outcome="correct"] {
+    --panel: #104326;
+    --border: #63a77b;
+    background: #14532d;
+  }
+  body[data-outcome="incorrect"] {
+    --panel: #631818;
+    --border: #cb7575;
+    background: #7f1d1d;
+  }
+  main {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     min-height: 100vh;
-    font-size: 18px;
+    min-height: 100svh;
   }
-  .screen { display: none; width: 100%; max-width: 430px; padding: 24px; text-align: center; }
+  .screen {
+    display: none;
+    width: 100%;
+    max-width: 430px;
+    margin-block: auto;
+    padding: clamp(16px, 5vw, 24px);
+    text-align: center;
+  }
   .screen.active { display: block; }
   h1 { margin: 0 0 12px; font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
   h2 { margin: 0 0 16px; font-size: 20px; font-weight: 700; }
   p { margin: 0 0 20px; line-height: 1.5; }
+  button { font-family: inherit; }
+  :focus-visible { outline: 3px solid #facc15; outline-offset: 3px; }
   .btn {
     width: 100%; padding: 16px; margin: 8px 0; border: none; border-radius: 12px;
     font-size: 20px; font-weight: 700; color: #fff; cursor: pointer;
-    background: #334155; transition: transform 60ms ease, opacity 60ms ease;
+    transition: transform 60ms ease;
     touch-action: manipulation;
   }
-  .btn:active { transform: scale(0.98); opacity: 0.92; }
+  .btn:active { transform: scale(0.98); }
   .btn.primary { background: #2563eb; }
   .btn.primary:active { background: #1d4ed8; }
-  .btn.ok { background: #15803d; }
-  .btn.ok:active { background: #166534; }
-  .btn.bad { background: #b91c1c; }
-  .btn.bad:active { background: #991b1b; }
-  .players label { display: inline-block; margin: 0 12px; font-size: 20px; cursor: pointer; }
-  .players input { margin-right: 6px; transform: scale(1.3); }
-  .statement {
-    font-size: 26px; font-weight: 700; line-height: 1.4; margin: 0 0 24px;
-    min-height: 120px; display: flex; align-items: center; justify-content: center;
-    border: 2px solid #334155; border-radius: 16px; padding: 20px;
-    background: #1e293b;
+  #result .btn { background: #f8fafc; color: #0f172a; }
+  .players { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+  .players legend { margin: 0 auto 8px; padding: 0; }
+  .players label {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; cursor: pointer;
   }
-  .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
-  .choice { width: 100%; padding: 20px 12px; border: 2px solid #334155; border-radius: 14px;
-    background: transparent; color: #f8fafc; font-size: 20px; font-weight: 700;
+  .players input { width: 18px; height: 18px; margin: 0; accent-color: #60a5fa; }
+  .statement {
+    font-size: clamp(22px, 6vw, 26px); font-weight: 700; line-height: 1.4; margin: 0 0 20px;
+    min-height: 120px; display: flex; align-items: center; justify-content: center;
+    border: 2px solid var(--border); border-radius: 16px; padding: 18px;
+    background: var(--panel); overflow-wrap: anywhere;
+  }
+  .choice-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .choice { width: 100%; padding: 18px 8px; border: 2px solid var(--border); border-radius: 14px;
+    background: transparent; color: inherit; font-size: 20px; font-weight: 700; overflow-wrap: anywhere;
     cursor: pointer; touch-action: manipulation; transition: transform 60ms ease; }
   .choice:active { transform: scale(0.97); }
-  .choice.ok { border-color: #15803d; color: #4ade80; }
-  .choice.bad { border-color: #b91c1c; color: #fca5a5; }
-  .choice.revealed.ok { background: #14532d; border-color: #15803d; }
-  .choice.revealed.bad { background: #7f1d1d; border-color: #b91c1c; }
-  .explanation { margin-top: 16px; font-size: 17px; color: #cbd5e1; min-height: 56px; }
-  .next { margin-top: 16px; }
-  .score { font-size: 32px; font-weight: 900; margin: 12px 0 4px; }
-  .subtitle { font-size: 16px; color: #94a3b8; margin-bottom: 24px; }
+  .verdict { font-weight: 700; margin-bottom: 8px; }
+  .explanation { font-size: 17px; }
+  .score { font-size: clamp(24px, 7vw, 32px); font-weight: 800; margin: 12px 0 8px; }
+  .score p { margin: 0; }
+  .subtitle { font-size: 16px; color: #cbd5e1; }
   .turn { font-size: 16px; color: #94a3b8; margin-bottom: 14px; }
-  .pass { font-size: 17px; color: #cbd5e1; margin-bottom: 20px; }
-  .footer { margin-top: 20px; font-size: 13px; color: #64748b; }
+  @media (prefers-reduced-motion: reduce) {
+    .btn, .choice { transition: none; }
+    .btn:active, .choice:active { transform: none; }
+  }
 </style>
 </head>
 <body>
 
-<div class="screen" id="start">
+<main>
+<section class="screen active" id="start">
   <h1>Factillion</h1>
-  <p>Elige cuántos jugadores son.</p>
-  <div class="players">
-    <label><input type="radio" name="players" value="1" checked> 1 jugador</label>
-    <label><input type="radio" name="players" value="2"> 2 jugadores</label>
-  </div>
-  <button class="btn primary" id="btnStart">Empezar</button>
-  <div class="footer">Sin imágenes externas. Datos verificables.</div>
-</div>
+  <fieldset class="players">
+    <legend>¿Cuántas personas juegan?</legend>
+    <div class="choice-row">
+      <label><input type="radio" name="players" value="1" checked> 1 jugador</label>
+      <label><input type="radio" name="players" value="2"> 2 jugadores</label>
+    </div>
+  </fieldset>
+  <button type="button" class="btn primary" id="btnStart">Empezar</button>
+</section>
 
-<div class="screen" id="game">
-  <div class="turn" id="turn">Turno: Jugador 1</div>
-  <div class="statement" id="statement">Cargando&hellip;</div>
+<section class="screen" id="game">
+  <p class="turn" id="turn" hidden></p>
+  <h2 class="statement" id="statement" tabindex="-1"></h2>
   <div class="choice-row">
-    <button class="choice" id="btnVerdad">Verdad</button>
-    <button class="choice" id="btnMentira">Mentira</button>
+    <button type="button" class="choice" id="btnVerdad">Verdad</button>
+    <button type="button" class="choice" id="btnMentira">Mentira</button>
   </div>
-  <div class="explanation" id="explanation"></div>
-  <button class="btn next" id="btnNext" style="display:none">Siguiente</button>
-  <div class="footer" id="footerScore"></div>
-</div>
+</section>
 
-<div class="screen" id="result">
-  <h2 id="resultTitle">Respuesta</h2>
-  <div class="statement" id="resultStatement"></div>
-  <div class="explanation" id="resultExplanation"></div>
-  <button class="btn primary" id="btnResultNext">Siguiente</button>
-</div>
+<section class="screen" id="result">
+  <h2 id="resultTitle" tabindex="-1"></h2>
+  <p class="statement" id="resultStatement"></p>
+  <p class="verdict" id="resultVerdict"></p>
+  <p class="explanation" id="resultExplanation"></p>
+  <button type="button" class="btn primary" id="btnResultNext">Siguiente</button>
+</section>
 
-<div class="screen" id="end">
-  <h1 id="endTitle">Fin del juego</h1>
-  <div class="score" id="endScore">0 / 0</div>
+<section class="screen" id="handoff">
+  <h2 id="handoffPlayer" tabindex="-1"></h2>
+  <p>Pásale el móvil al otro jugador.</p>
+  <button type="button" class="btn primary" id="btnReady">Estoy listo</button>
+</section>
+
+<section class="screen" id="end">
+  <h2 tabindex="-1">Fin del juego</h2>
+  <div class="score">
+    <p id="endScore1"></p>
+    <p id="endScore2" hidden></p>
+  </div>
   <p class="subtitle" id="endSubtitle"></p>
-  <button class="btn primary" id="btnRevancha">Revancha</button>
-</div>
+  <button type="button" class="btn primary" id="btnRevancha">Revancha</button>
+</section>
+</main>
 
 <script>
 const STATEMENTS = [
@@ -120,13 +154,22 @@ const STATEMENTS = [
   { text: "El hierro se oxida con el oxígeno y la humedad.", truth: true, why: "Se forma óxido de hierro (herrumbre)." }
 ];
 
+const $ = id => document.getElementById(id);
+
+let activeScreen = $('start');
 let players = 1;
+let questions = [];
 let current = 0;
 let scores = [0, 0];
-let turn = 0;
 
-const $ = id => document.getElementById(id);
-const show = id => { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); };
+function showScreen(id, outcome = '') {
+  activeScreen.classList.remove('active');
+  activeScreen = $(id);
+  document.body.dataset.outcome = outcome;
+  activeScreen.classList.add('active');
+  window.scrollTo(0, 0);
+  activeScreen.querySelector('h2').focus({ preventScroll: true });
+}
 
 function titleFor(pct) {
   if (pct === 100) return "Máquina de hechos";
@@ -136,64 +179,75 @@ function titleFor(pct) {
   return "Sigue aprendiendo";
 }
 
-function startGame() {
-  players = parseInt(document.querySelector('input[name="players"]:checked').value, 10);
+function startGame(playerCount) {
+  players = playerCount;
+  questions = [...STATEMENTS];
+  for (let i = questions.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [questions[i], questions[j]] = [questions[j], questions[i]];
+  }
+  if (players === 2 && questions.length % 2 !== 0) questions.pop();
   scores = [0, 0];
-  turn = 0;
   current = 0;
-  $('footerScore').textContent = "";
-  show('game');
-  nextStatement();
+  showQuestion();
 }
 
-function nextStatement() {
-  if (current >= STATEMENTS.length) { endGame(); return; }
-  $('btnVerdad').className = "choice";
-  $('btnMentira').className = "choice";
-  $('btnVerdad').disabled = false;
-  $('btnMentira').disabled = false;
-  $('btnNext').style.display = "none";
-  $('turn').textContent = players === 2 ? `Turno: Jugador ${turn + 1}` : "";
-  $('statement').textContent = STATEMENTS[current].text;
-  $('explanation').textContent = "";
-  show('game');
+function showQuestion() {
+  $('turn').hidden = players === 1;
+  $('turn').textContent = `Turno del jugador ${current % players + 1}`;
+  $('statement').textContent = questions[current].text;
+  showScreen('game');
 }
 
 function choose(truth) {
-  const s = STATEMENTS[current];
-  const correct = s.truth === truth;
-  if (players === 1) scores[0] += correct ? 1 : 0;
-  else scores[turn] += correct ? 1 : 0;
+  if (activeScreen.id !== 'game') return;
 
-  $('btnVerdad').classList.add('revealed', s.truth ? 'ok' : 'bad');
-  $('btnMentira').classList.add('revealed', !s.truth ? 'ok' : 'bad');
-  $('btnVerdad').disabled = true;
-  $('btnMentira').disabled = true;
-  $('explanation').textContent = s.why;
-  $('explanation').style.color = correct ? "#4ade80" : "#fca5a5";
+  const question = questions[current];
+  const correct = question.truth === truth;
+  if (correct) scores[current % players]++;
 
-  $('btnNext').onclick = () => {
-    current++;
-    if (players === 2) turn = (turn + 1) % 2;
-    nextStatement();
-  };
-  $('btnNext').style.display = "block";
+  $('resultTitle').textContent = correct ? '¡Correcto!' : 'Incorrecto';
+  $('resultStatement').textContent = question.text;
+  $('resultVerdict').textContent = question.truth ? 'Respuesta: Verdad' : 'Respuesta: Mentira';
+  $('resultExplanation').textContent = question.why;
+  $('btnResultNext').textContent = current + 1 === questions.length ? 'Ver marcador' : 'Siguiente';
+  showScreen('result', correct ? 'correct' : 'incorrect');
+}
+
+function advance() {
+  if (activeScreen.id !== 'result') return;
+
+  current++;
+  if (current === questions.length) {
+    endGame();
+  } else if (players === 2) {
+    $('handoffPlayer').textContent = `Turno del jugador ${current % players + 1}`;
+    showScreen('handoff');
+  } else {
+    showQuestion();
+  }
 }
 
 function endGame() {
-  const total = STATEMENTS.length;
-  const score = players === 1 ? scores[0] : scores[0] + scores[1];
-  const pct = Math.round((score / total) * 100);
-  $('endTitle').textContent = players === 1 ? "Fin del juego" : "Fin del juego";
-  $('endScore').textContent = players === 1 ? `${score} / ${total}` : `Jugador 1: ${scores[0]}  Jugador 2: ${scores[1]}`;
+  const total = questions.length;
+  const perPlayer = total / players;
+  const pct = Math.round((scores[0] + scores[1]) / total * 100);
+  const firstScore = `${scores[0]} / ${perPlayer}`;
+  $('endScore1').textContent = players === 1 ? firstScore : `Jugador 1: ${firstScore}`;
+  $('endScore2').textContent = `Jugador 2: ${scores[1]} / ${perPlayer}`;
+  $('endScore2').hidden = players === 1;
   $('endSubtitle').textContent = `${titleFor(pct)} — ${pct}%`;
-  show('end');
+  showScreen('end');
 }
 
-$('btnStart').onclick = startGame;
+$('btnStart').onclick = () => startGame(Number(document.querySelector('input[name="players"]:checked').value));
 $('btnVerdad').onclick = () => choose(true);
 $('btnMentira').onclick = () => choose(false);
-$('btnRevancha').onclick = startGame;
+$('btnResultNext').onclick = advance;
+$('btnReady').onclick = () => {
+  if (activeScreen.id === 'handoff') showQuestion();
+};
+$('btnRevancha').onclick = () => startGame(players);
 
 </script>
 </body>
