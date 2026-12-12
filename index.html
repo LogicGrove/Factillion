@@ -88,6 +88,8 @@
   .choice:active { transform: scale(0.97); }
   .verdict { font-weight: 700; margin-bottom: 8px; }
   .explanation { font-size: 17px; }
+  .fact-source { margin-bottom: 12px; font-size: 15px; }
+  .fact-source a { color: inherit; text-underline-offset: .2em; }
   .score { font-size: clamp(24px, 7vw, 32px); font-weight: 800; margin: 12px 0 8px; }
   .score p { margin: 0; }
   .subtitle { font-size: 16px; color: #cbd5e1; }
@@ -129,6 +131,7 @@
   <p class="statement" id="resultStatement"></p>
   <p class="verdict" id="resultVerdict"></p>
   <p class="explanation" id="resultExplanation"></p>
+  <p class="fact-source" id="resultSource" hidden><a id="sourceLink" target="_blank" rel="noopener noreferrer">Consultar fuente</a></p>
   <button type="button" class="btn primary" id="btnResultNext">Siguiente</button>
 </section>
 
@@ -150,6 +153,82 @@
 </main>
 
 <script>
+const SOURCES = {
+  sun: 'https://science.nasa.gov/sun/facts/',
+  mercury: 'https://science.nasa.gov/mercury/facts/',
+  venus: 'https://science.nasa.gov/venus/venus-facts/',
+  earth: 'https://science.nasa.gov/earth/facts/',
+  moon: 'https://science.nasa.gov/moon/facts/',
+  mars: 'https://science.nasa.gov/mars/facts/',
+  jupiter: 'https://science.nasa.gov/jupiter/jupiter-facts/',
+  saturn: 'https://science.nasa.gov/saturn/facts/',
+  uranus: 'https://science.nasa.gov/uranus/facts/',
+  neptune: 'https://science.nasa.gov/neptune/neptune-facts/',
+  ocean: 'https://oceanservice.noaa.gov/facts/biggestocean.html',
+  sound: 'https://oceanservice.noaa.gov/facts/sound.html',
+  light: 'https://oceanservice.noaa.gov/facts/light_travel.html',
+  coral: 'https://oceanservice.noaa.gov/facts/coral.html',
+  glow: 'https://oceanservice.noaa.gov/facts/biolum.html',
+  whales: 'https://ocean.si.edu/ocean-life/marine-mammals/whales',
+  sharks: 'https://ocean.si.edu/ocean-life/sharks-rays/sharks',
+  octopus: 'https://nwf.org/Educational-Resources/Wildlife-Guide/Invertebrates/Octopuses',
+  platypus: 'https://australian.museum/learn/animals/mammals/platypus/',
+  wombat: 'https://www.hu.gatech.edu/Lee/cubed-poops/',
+  butterfly: 'https://www.floridamuseum.ufl.edu/exhibits/blog/butterfly-moment-how-do-they-taste/',
+  galapagos: 'https://www.galapagos.org/about_galapagos/biodiversity/',
+  ice: 'https://www.usgs.gov/water-science-school/science/water-density',
+  elements: 'https://periodic-table.rsc.org/',
+  elementHg: 'https://periodic-table.rsc.org/element/80/mercury',
+  carbon: 'https://periodic-table.rsc.org/element/6/carbon'
+};
+
+const SCIENCE_FACTS = [
+  ['Venus tarda más en dar una vuelta sobre sí mismo que en dar una vuelta al Sol.', true, 'Su rotación dura unos 243 días terrestres y su órbita, unos 225.', 'venus'],
+  ['En Venus el Sol sale por el este, igual que en la Tierra.', false, 'Venus gira en sentido contrario al terrestre. Allí el Sol sale por el oeste.', 'venus'],
+  ['Mercurio tiene hielo cerca de sus polos.', true, 'Algunos cráteres polares permanecen en sombra y pueden conservar hielo.', 'mercury'],
+  ['Mercurio tiene una luna más pequeña que la nuestra.', false, 'Mercurio carece de lunas.', 'mercury'],
+  ['La luz del Sol tarda unos ocho minutos en llegar a la Tierra.', true, 'La luz recorre la distancia media entre el Sol y la Tierra en algo más de ocho minutos.', 'earth'],
+  ['El Sol es un planeta gigante.', false, 'El Sol es la estrella más cercana a la Tierra.', 'sun'],
+  ['La Luna completa una rotación en el mismo tiempo que tarda en orbitar la Tierra.', true, 'Su rotación sincronizada hace que desde aquí veamos casi siempre el mismo lado.', 'moon'],
+  ['La Luna tiene aire suficiente para respirar en su superficie.', false, 'Su exosfera es demasiado tenue para respirar y carece de oxígeno respirable en cantidad útil.', 'moon'],
+  ['El mayor volcán del sistema solar está en Marte.', true, 'El monte Olimpo es mucho más alto que el Everest.', 'mars'],
+  ['Marte tiene una sola luna.', false, 'Tiene dos lunas pequeñas: Fobos y Deimos.', 'mars'],
+  ['En Marte hay tormentas de polvo que pueden cubrir gran parte del planeta.', true, 'Las tormentas marcianas pueden crecer hasta tener alcance planetario.', 'mars'],
+  ['Un año en Marte es más corto que un año en la Tierra.', false, 'Marte tarda unos 687 días terrestres en completar una órbita.', 'mars'],
+  ['Un día en Júpiter dura unas diez horas.', true, 'Júpiter completa una rotación aproximadamente cada diez horas.', 'jupiter'],
+  ['La Gran Mancha Roja de Júpiter es un cráter.', false, 'Es una gigantesca tormenta en su atmósfera.', 'jupiter'],
+  ['Los anillos de Saturno contienen fragmentos de hielo.', true, 'Sus anillos están formados por multitud de partículas de hielo y roca.', 'saturn'],
+  ['Saturno tiene una superficie sólida sobre la que se podría caminar.', false, 'Es un gigante gaseoso y carece de una superficie sólida definida.', 'saturn'],
+  ['Urano gira casi tumbado de lado.', true, 'Su eje está inclinado cerca de 98 grados respecto a la perpendicular de su órbita.', 'uranus'],
+  ['Solo Saturno tiene anillos en el sistema solar.', false, 'Urano, Júpiter y Neptuno también tienen anillos.', 'uranus'],
+  ['En Neptuno se han observado vientos de más de 1.500 km/h.', true, 'Los vientos de su atmósfera pueden superar ampliamente esa velocidad.', 'neptune'],
+  ['Neptuno tarda menos de cien años terrestres en dar una vuelta al Sol.', false, 'Una órbita de Neptuno dura unos 165 años terrestres.', 'neptune'],
+  ['El sonido viaja más rápido en el agua de mar que en el aire.', true, 'En el mar viaja aproximadamente a 1.500 m/s y en el aire a unos 340 m/s.', 'sound'],
+  ['El Atlántico es el océano más extenso.', false, 'El Pacífico es el más extenso y el Atlántico ocupa el segundo lugar.', 'ocean'],
+  ['La luz solar es prácticamente inexistente a más de 1.000 metros de profundidad en el océano.', true, 'Incluso en condiciones favorables, la luz solar apenas alcanza ese límite.', 'light'],
+  ['Todos los animales marinos dependen de la luz del Sol para ver en su entorno.', false, 'Hay animales adaptados a vivir en completa oscuridad y otros producen su propia luz.', 'glow'],
+  ['Algunos seres vivos fabrican su propia luz mediante una reacción química.', true, 'La producción de luz por un organismo se llama bioluminiscencia.', 'glow'],
+  ['Los corales de los arrecifes son plantas.', false, 'Los pólipos del coral son animales, aunque muchos viven asociados con algas.', 'coral'],
+  ['La ballena azul puede superar los 30 metros de longitud.', true, 'Los ejemplares más grandes de esta especie superan los 30 metros.', 'whales'],
+  ['Las ballenas respiran por branquias.', false, 'Las ballenas son mamíferos. Suben a la superficie para respirar aire con sus pulmones.', 'whales'],
+  ['Algunos delfines duermen con medio cerebro en alerta.', true, 'Pueden descansar un hemisferio mientras el otro sigue activo para respirar y vigilar.', 'whales'],
+  ['El esqueleto de los tiburones está hecho principalmente de hueso.', false, 'Su esqueleto está formado sobre todo por cartílago.', 'sharks'],
+  ['Los pulpos tienen tres corazones.', true, 'Dos bombean sangre hacia las branquias y el tercero la envía al resto del cuerpo.', 'octopus'],
+  ['Los pulpos son parientes de los cangrejos dentro del grupo de los crustáceos.', false, 'Los pulpos son moluscos cefalópodos. Los cangrejos son crustáceos.', 'octopus'],
+  ['El ornitorrinco es un mamífero que pone huevos.', true, 'Es un monotrema. Tras la eclosión, la madre alimenta a sus crías con leche.', 'platypus'],
+  ['El ornitorrinco localiza a sus presas bajo el agua usando solo la vista.', false, 'Al buscar alimento cierra los ojos y detecta señales eléctricas y de presión con el pico.', 'platypus'],
+  ['Los wombats producen excrementos con forma de cubo.', true, 'Las distintas zonas de elasticidad de su intestino ayudan a formar las caras del cubo.', 'wombat'],
+  ['Las mariposas solo pueden saborear con la boca.', false, 'También tienen receptores del gusto en las patas.', 'butterfly'],
+  ['Hay pingüinos silvestres que viven cerca del ecuador.', true, 'El pingüino de Galápagos vive en islas cercanas al ecuador y al norte de este.', 'galapagos'],
+  ['Las iguanas marinas silvestres se encuentran en todos los océanos.', false, 'La iguana marina es una especie propia de las Galápagos.', 'galapagos'],
+  ['El hielo común flota porque es menos denso que el agua líquida.', true, 'Para un mismo volumen, el hielo común pesa menos que el agua líquida.', 'ice'],
+  ['El agua pura y el agua de mar tienen la misma densidad a la misma temperatura.', false, 'La sal disuelta hace que el agua de mar típica sea más densa.', 'ice'],
+  ['El mercurio es líquido a temperatura ambiente.', true, 'El punto de fusión del mercurio está por debajo de la temperatura ambiente.', 'elementHg'],
+  ['El símbolo químico del oro es Ag.', false, 'Au corresponde al oro. Ag corresponde a la plata.', 'elements'],
+  ['El grafito y el diamante están hechos de carbono.', true, 'Son formas distintas del mismo elemento. Sus átomos se organizan de forma diferente.', 'carbon'],
+  ['El grafito de los lápices es una forma del plomo.', false, 'El grafito es carbono. Las minas corrientes combinan grafito y arcilla.', 'carbon']
+];
+
 const STATEMENTS = [
   { text: "El agua hierve a 100 °C al nivel del mar.", truth: true, why: "A presión atmosférica normal el agua hierve a 100 °C." },
   { text: "La Tierra es plana.", truth: false, why: "La Tierra es un esferoide achatado, no plana." },
@@ -165,7 +244,8 @@ const STATEMENTS = [
   { text: "El corazón tiene cuatro cámaras.", truth: true, why: "Dos aurículas y dos ventrículos." },
   { text: "La luna tiene luz propia.", truth: false, why: "La luna refleja la luz del Sol." },
   { text: "El agua cubre cerca del 71 % de la Tierra.", truth: true, why: "Los océanos ocupan aproximadamente el 71 % de la superficie." },
-  { text: "El hierro se oxida con el oxígeno y la humedad.", truth: true, why: "Se forma óxido de hierro (herrumbre)." }
+  { text: "El hierro se oxida con el oxígeno y la humedad.", truth: true, why: "Se forma óxido de hierro (herrumbre)." },
+  ...SCIENCE_FACTS.map(([text, truth, why, source]) => ({ text, truth, why, source: SOURCES[source] }))
 ];
 
 const $ = id => document.getElementById(id);
@@ -173,6 +253,7 @@ const $ = id => document.getElementById(id);
 let activeScreen = $('start');
 let players = 1;
 let questions = [];
+let previousDeck = new Set();
 let current = 0;
 let scores = [0, 0];
 
@@ -331,7 +412,9 @@ function startGame(playerCount) {
     const j = Math.floor(Math.random() * (i + 1));
     [questions[i], questions[j]] = [questions[j], questions[i]];
   }
-  if (players === 2 && questions.length % 2 !== 0) questions.pop();
+  questions.sort((a, b) => Number(previousDeck.has(a)) - Number(previousDeck.has(b)));
+  questions = questions.slice(0, players === 1 ? 15 : 14);
+  previousDeck = new Set(questions);
   scores = [0, 0];
   current = 0;
   showQuestion();
@@ -355,6 +438,8 @@ function choose(truth) {
   $('resultStatement').textContent = question.text;
   $('resultVerdict').textContent = question.truth ? 'Respuesta: Verdad' : 'Respuesta: Mentira';
   $('resultExplanation').textContent = question.why;
+  $('resultSource').hidden = !question.source;
+  if (question.source) $('sourceLink').href = question.source;
   $('btnResultNext').textContent = current + 1 === questions.length ? 'Ver marcador' : 'Siguiente';
   showScreen('result', correct ? 'correct' : 'incorrect');
 }
