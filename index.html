@@ -67,6 +67,7 @@
   .btn:active { transform: scale(0.98); }
   .btn.primary { background: #2563eb; }
   .btn.primary:active { background: #1d4ed8; }
+  .btn.secondary { background: var(--panel); border: 1px solid var(--border); }
   #result .btn { background: #f8fafc; color: #0f172a; }
   .players { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
   .players legend { margin: 0 auto 8px; padding: 0; }
@@ -94,6 +95,15 @@
   .score p { margin: 0; }
   .subtitle { font-size: 16px; color: #cbd5e1; }
   .turn { font-size: 16px; color: #94a3b8; margin-bottom: 14px; }
+  .field:not([hidden]) { display: grid; gap: 6px; margin: 0 0 14px; text-align: left; }
+  .field input, .field textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel); color: inherit; font: inherit;
+  }
+  .field textarea { resize: vertical; }
+  .form-message { color: #fca5a5; font-size: 16px; }
+  .player-list { margin: 0 0 16px; padding: 0; list-style: none; text-align: left; }
+  .player-list li { padding: 8px 0; border-bottom: 1px solid var(--border); }
   @media (prefers-reduced-motion: reduce) {
     .btn, .choice { transition: none; }
     .btn:active, .choice:active { transform: none; }
@@ -106,15 +116,44 @@
 
 <main>
 <section class="screen active" id="start">
-  <h1>Factillion</h1>
+  <h1 tabindex="-1">Factillion</h1>
   <fieldset class="players">
     <legend>¿Cuántas personas juegan?</legend>
     <div class="choice-row">
       <label><input type="radio" name="players" value="1" checked> 1 jugador</label>
       <label><input type="radio" name="players" value="2"> 2 jugadores</label>
     </div>
+    <label><input type="radio" name="players" value="group"> 3 o más jugadores</label>
   </fieldset>
+  <label class="field" id="groupSizeField" hidden>
+    Número de jugadores
+    <input id="groupSize" type="number" min="3" max="30" step="1" value="3" inputmode="numeric" required>
+  </label>
   <button type="button" class="btn primary" id="btnStart">Empezar</button>
+</section>
+
+<section class="screen" id="compose">
+  <h2 id="authorTitle" tabindex="-1"></h2>
+  <p>Escribe tu afirmación y elige su respuesta en privado.</p>
+  <form id="factForm">
+    <label class="field">
+      Afirmación
+      <textarea id="customFact" rows="3" maxlength="220" required autocomplete="off"></textarea>
+    </label>
+    <fieldset class="players">
+      <legend>Respuesta que se revelará al final</legend>
+      <div class="choice-row">
+        <label><input type="radio" name="authorAnswer" value="true" required> Verdad</label>
+        <label><input type="radio" name="authorAnswer" value="false" required> Mentira</label>
+      </div>
+    </fieldset>
+    <label class="field">
+      Explicación (opcional)
+      <textarea id="customWhy" rows="2" maxlength="240" autocomplete="off"></textarea>
+    </label>
+    <p class="form-message" id="factError" role="alert" hidden></p>
+    <button class="btn primary" type="submit">Guardar afirmación</button>
+  </form>
 </section>
 
 <section class="screen" id="game">
@@ -132,6 +171,7 @@
   <p class="verdict" id="resultVerdict"></p>
   <p class="explanation" id="resultExplanation"></p>
   <p class="fact-source" id="resultSource" hidden><a id="sourceLink" target="_blank" rel="noopener noreferrer">Consultar fuente</a></p>
+  <ul class="player-list" id="groupVotes" aria-label="Respuestas de la ronda" hidden></ul>
   <button type="button" class="btn primary" id="btnResultNext">Siguiente</button>
 </section>
 
@@ -147,8 +187,10 @@
     <p id="endScore1"></p>
     <p id="endScore2" hidden></p>
   </div>
+  <ul class="player-list" id="groupScores" aria-label="Marcador del grupo" hidden></ul>
   <p class="subtitle" id="endSubtitle"></p>
   <button type="button" class="btn primary" id="btnRevancha">Revancha</button>
+  <button type="button" class="btn secondary" id="btnMenu">Volver al inicio</button>
 </section>
 </main>
 
@@ -256,6 +298,103 @@ let questions = [];
 let previousDeck = new Set();
 let current = 0;
 let scores = [0, 0];
+let nextAfterHandoff = null;
+let groupFact = null;
+let ballots = [];
+
+const BLOCKED_WORDS = ('cabron cabrones cabrona cabronas capullo capullos coño coños culero culeros culera culeras ' +
+  'gilipollas hijoputa hijoputas imbecil imbeciles idiota idiotas joder mamon mamones mamona mamonas ' +
+  'mierda mierdas pendejo pendejos pendeja pendejas puta putas puto putos').split(' ');
+const blockedWords = new RegExp(
+  `(?:^|[^\\p{L}\\p{N}])(?:${BLOCKED_WORDS.map(word => [...word].join('[^\\p{L}\\p{N}]*')).join('|')})(?=$|[^\\p{L}\\p{N}])`, 'u'
+);
+
+function cleanText(text) {
+  return text.replace(/\p{Cf}/gu, '').replace(/\s+/gu, ' ').trim();
+}
+
+function containsBlockedWords(text) {
+  const substitutions = { '@': 'a', '4': 'a', '3': 'e', '1': 'i', '0': 'o', '$': 's', '5': 's', '7': 't' };
+  const plain = text.toLowerCase().normalize('NFKD').replace(/n\u0303/g, 'ñ').replace(/\p{M}/gu, '')
+    .replace(/[@4310$57]/g, character => substitutions[character]);
+  return blockedWords.test(plain);
+}
+
+function playerName(index) {
+  return `Jugador ${index + 1}`;
+}
+
+function passTo(index, next) {
+  $('handoffPlayer').textContent = `Turno de ${playerName(index)}`;
+  nextAfterHandoff = next;
+  showScreen('handoff');
+}
+
+function nextGuesser() {
+  return (current + ballots.length + 1) % players;
+}
+
+function prepareAuthor() {
+  $('factForm').reset();
+  $('factError').hidden = true;
+  $('authorTitle').textContent = `${playerName(current)}, escribe tu afirmación`;
+  showScreen('compose');
+}
+
+function submitFact(event) {
+  event.preventDefault();
+  if (activeScreen.id !== 'compose') return;
+
+  const text = cleanText($('customFact').value);
+  const why = cleanText($('customWhy').value);
+  const answer = document.querySelector('input[name="authorAnswer"]:checked');
+  let error = '';
+  if (!/\p{L}/u.test(text)) error = 'Escribe una afirmación.';
+  else if (containsBlockedWords(text) || containsBlockedWords(why)) error = 'Revisa la afirmación o la explicación. Hay palabras que el filtro no permite.';
+  else if (!answer) error = 'Elige si tu afirmación es verdad o mentira.';
+  if (error) {
+    $('factError').textContent = error;
+    $('factError').hidden = false;
+    return;
+  }
+
+  groupFact = { text, why, truth: answer.value === 'true' };
+  ballots = [];
+  $('factForm').reset();
+  passTo(nextGuesser(), showQuestion);
+}
+
+function listPlayers(list, rows) {
+  list.replaceChildren(...rows.map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+}
+
+function recordGuess(truth) {
+  const player = nextGuesser();
+  const correct = groupFact.truth === truth;
+  if (correct) scores[player]++;
+  ballots.push({ player, truth, correct });
+
+  if (ballots.length < players - 1) {
+    passTo(nextGuesser(), showQuestion);
+    return;
+  }
+
+  $('resultTitle').textContent = 'Respuestas de la ronda';
+  $('resultStatement').textContent = groupFact.text;
+  $('resultVerdict').textContent = `Según ${playerName(current)}: ${groupFact.truth ? 'Verdad' : 'Mentira'}`;
+  $('resultExplanation').textContent = groupFact.why;
+  $('resultExplanation').hidden = !groupFact.why;
+  $('resultSource').hidden = true;
+  $('groupVotes').hidden = false;
+  listPlayers($('groupVotes'), ballots.map(({ player, truth, correct }) =>
+    `${playerName(player)} · ${truth ? 'Verdad' : 'Mentira'} · ${correct ? 'Acertó' : 'Falló'}`));
+  $('btnResultNext').textContent = current + 1 === players ? 'Ver marcador' : 'Siguiente ronda';
+  showScreen('result');
+}
 
 const inkCanvas = $('outcomeInk');
 const inkContext = inkCanvas.getContext('2d');
@@ -394,7 +533,7 @@ function showScreen(id, outcome = '') {
   }
   activeScreen.classList.add('active');
   window.scrollTo(0, 0);
-  activeScreen.querySelector('h2').focus({ preventScroll: true });
+  activeScreen.querySelector('h1, h2').focus({ preventScroll: true });
 }
 
 function titleFor(pct) {
@@ -407,6 +546,15 @@ function titleFor(pct) {
 
 function startGame(playerCount) {
   players = playerCount;
+  scores = Array(players).fill(0);
+  current = 0;
+  groupFact = null;
+  ballots = [];
+  if (players >= 3) {
+    passTo(0, prepareAuthor);
+    return;
+  }
+
   questions = [...STATEMENTS];
   for (let i = questions.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -415,20 +563,25 @@ function startGame(playerCount) {
   questions.sort((a, b) => Number(previousDeck.has(a)) - Number(previousDeck.has(b)));
   questions = questions.slice(0, players === 1 ? 15 : 14);
   previousDeck = new Set(questions);
-  scores = [0, 0];
-  current = 0;
   showQuestion();
 }
 
 function showQuestion() {
+  const group = players >= 3;
   $('turn').hidden = players === 1;
-  $('turn').textContent = `Turno del jugador ${current % players + 1}`;
-  $('statement').textContent = questions[current].text;
+  $('turn').textContent = group
+    ? `${playerName(nextGuesser())} · Afirmación de ${playerName(current)}`
+    : `Turno del jugador ${current % players + 1}`;
+  $('statement').textContent = group ? groupFact.text : questions[current].text;
   showScreen('game');
 }
 
 function choose(truth) {
   if (activeScreen.id !== 'game') return;
+  if (players >= 3) {
+    recordGuess(truth);
+    return;
+  }
 
   const question = questions[current];
   const correct = question.truth === truth;
@@ -438,6 +591,8 @@ function choose(truth) {
   $('resultStatement').textContent = question.text;
   $('resultVerdict').textContent = question.truth ? 'Respuesta: Verdad' : 'Respuesta: Mentira';
   $('resultExplanation').textContent = question.why;
+  $('resultExplanation').hidden = false;
+  $('groupVotes').hidden = true;
   $('resultSource').hidden = !question.source;
   if (question.source) $('sourceLink').href = question.source;
   $('btnResultNext').textContent = current + 1 === questions.length ? 'Ver marcador' : 'Siguiente';
@@ -448,36 +603,69 @@ function advance() {
   if (activeScreen.id !== 'result') return;
 
   current++;
-  if (current === questions.length) {
+  if (players >= 3) {
+    groupFact = null;
+    ballots = [];
+    if (current === players) endGame();
+    else passTo(current, prepareAuthor);
+  } else if (current === questions.length) {
     endGame();
   } else if (players === 2) {
-    $('handoffPlayer').textContent = `Turno del jugador ${current % players + 1}`;
-    showScreen('handoff');
+    passTo(current % players, showQuestion);
   } else {
     showQuestion();
   }
 }
 
 function endGame() {
+  const group = players >= 3;
+  $('endScore1').hidden = group;
+  $('endScore2').hidden = players !== 2;
+  $('groupScores').hidden = !group;
+  if (group) {
+    const ranked = scores.map((score, player) => ({ score, player })).sort((a, b) => b.score - a.score);
+    const leaders = ranked.filter(({ score }) => score === ranked[0].score);
+    listPlayers($('groupScores'), ranked.map(({ score, player }) => `${playerName(player)} · ${score} / ${players - 1}`));
+    $('endSubtitle').textContent = leaders.length === 1
+      ? `Gana ${playerName(leaders[0].player)}`
+      : `Empate entre ${leaders.map(({ player }) => playerName(player)).join(', ')}`;
+    showScreen('end');
+    return;
+  }
+
   const total = questions.length;
   const perPlayer = total / players;
-  const pct = Math.round((scores[0] + scores[1]) / total * 100);
+  const pct = Math.round((scores[0] + (scores[1] ?? 0)) / total * 100);
   const firstScore = `${scores[0]} / ${perPlayer}`;
   $('endScore1').textContent = players === 1 ? firstScore : `Jugador 1: ${firstScore}`;
   $('endScore2').textContent = `Jugador 2: ${scores[1]} / ${perPlayer}`;
-  $('endScore2').hidden = players === 1;
   $('endSubtitle').textContent = `${titleFor(pct)} — ${pct}%`;
   showScreen('end');
 }
 
-$('btnStart').onclick = () => startGame(Number(document.querySelector('input[name="players"]:checked').value));
+document.querySelector('.players').addEventListener('change', () => {
+  $('groupSizeField').hidden = document.querySelector('input[name="players"]:checked').value !== 'group';
+});
+$('btnStart').onclick = () => {
+  const mode = document.querySelector('input[name="players"]:checked').value;
+  if (mode === 'group') {
+    if ($('groupSize').reportValidity()) startGame($('groupSize').valueAsNumber);
+  } else {
+    startGame(Number(mode));
+  }
+};
+$('factForm').addEventListener('submit', submitFact);
 $('btnVerdad').onclick = () => choose(true);
 $('btnMentira').onclick = () => choose(false);
 $('btnResultNext').onclick = advance;
 $('btnReady').onclick = () => {
-  if (activeScreen.id === 'handoff') showQuestion();
+  if (activeScreen.id !== 'handoff' || !nextAfterHandoff) return;
+  const next = nextAfterHandoff;
+  nextAfterHandoff = null;
+  next();
 };
 $('btnRevancha').onclick = () => startGame(players);
+$('btnMenu').onclick = () => showScreen('start');
 
 </script>
 </body>
