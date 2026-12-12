@@ -214,7 +214,7 @@ const SOURCES = {
   whales: 'https://ocean.si.edu/ocean-life/marine-mammals/whales',
   sharks: 'https://ocean.si.edu/ocean-life/sharks-rays/sharks',
   octopus: 'https://nwf.org/Educational-Resources/Wildlife-Guide/Invertebrates/Octopuses',
-  platypus: 'https://australian.museum/learn/animals/mammals/platypus/',
+  platypus: 'https://oceanservice.noaa.gov/facts/platypus.html',
   wombat: 'https://www.hu.gatech.edu/Lee/cubed-poops/',
   butterfly: 'https://www.floridamuseum.ufl.edu/exhibits/blog/butterfly-moment-how-do-they-taste/',
   galapagos: 'https://www.galapagos.org/about_galapagos/biodiversity/',
@@ -272,20 +272,20 @@ const SCIENCE_FACTS = [
 ];
 
 const STATEMENTS = [
-  { text: "El agua hierve a 100 °C al nivel del mar.", truth: true, why: "A presión atmosférica normal el agua hierve a 100 °C." },
+  { text: "El agua pura hierve cerca de 100 °C a una atmósfera de presión.", truth: true, why: "A menor presión, como en una montaña alta, el agua hierve a una temperatura inferior." },
   { text: "La Tierra es plana.", truth: false, why: "La Tierra es un esferoide achatado, no plana." },
   { text: "Los pingüinos vuelan.", truth: false, why: "Los pingüinos no vuelan; nadan." },
   { text: "El corazón bombea sangre por todo el cuerpo.", truth: true, why: "El corazón impulsa la sangre a través del sistema circulatorio." },
   { text: "El Sol gira alrededor de la Tierra.", truth: false, why: "La Tierra gira alrededor del Sol (heliocentrismo)." },
   { text: "El oxígeno es necesario para la respiración humana.", truth: true, why: "Las células usan oxígeno para producir energía." },
-  { text: "El oro es magnético.", truth: false, why: "El oro no es magnético." },
-  { text: "El ser humano tiene 206 huesos de adulto.", truth: true, why: "Un adulto tiene 206 huesos en el esqueleto." },
+  { text: "El oro puro se pega a un imán como el hierro.", truth: false, why: "El oro puro es diamagnético. Su respuesta a un campo magnético es una repulsión muy débil.", source: "https://pubs.usgs.gov/bul/0910b/report.pdf#page=24" },
+  { text: "El recuento anatómico habitual del esqueleto adulto es de 206 huesos.", truth: true, why: "El número puede variar entre personas por la presencia de huesos pequeños adicionales.", source: "https://my.clevelandclinic.org/health/body/25176-bones" },
   { text: "El Ártico está en el hemisferio sur.", truth: false, why: "El Ártico está en el hemisferio norte." },
-  { text: "El diamante es la sustancia natural más dura.", truth: true, why: "El diamante tiene la máxima dureza en la escala de Mohs entre minerales naturales." },
-  { text: "Los murciélagos son ciegos.", truth: false, why: "Los murciélagos ven; además usan ecolocalización." },
+  { text: "El diamante marca el 10 en la escala de dureza de Mohs.", truth: true, why: "La escala de Mohs compara la resistencia al rayado. El diamante ocupa su nivel más alto.", source: "https://www.nps.gov/articles/mohs-hardness-scale.htm" },
+  { text: "Los murciélagos son ciegos.", truth: false, why: "Los murciélagos pueden ver. Muchas especies también se orientan con el eco de sus llamadas.", source: "https://www.usgs.gov/faqs/are-bats-blind" },
   { text: "El corazón tiene cuatro cámaras.", truth: true, why: "Dos aurículas y dos ventrículos." },
-  { text: "La luna tiene luz propia.", truth: false, why: "La luna refleja la luz del Sol." },
-  { text: "El agua cubre cerca del 71 % de la Tierra.", truth: true, why: "Los océanos ocupan aproximadamente el 71 % de la superficie." },
+  { text: "El brillo visible de la Luna viene de la luz que produce por sí misma.", truth: false, why: "La luz visible que vemos desde la Tierra es principalmente luz solar reflejada.", source: SOURCES.moon },
+  { text: "El agua cubre cerca del 71 % de la superficie terrestre.", truth: true, why: "Los océanos cubren alrededor del 71 % de la superficie del planeta.", source: SOURCES.earth },
   { text: "El hierro se oxida con el oxígeno y la humedad.", truth: true, why: "Se forma óxido de hierro (herrumbre)." },
   ...SCIENCE_FACTS.map(([text, truth, why, source]) => ({ text, truth, why, source: SOURCES[source] }))
 ];
@@ -643,9 +643,13 @@ function endGame() {
   showScreen('end');
 }
 
-document.querySelector('.players').addEventListener('change', () => {
+function updateGroupSize() {
   $('groupSizeField').hidden = document.querySelector('input[name="players"]:checked').value !== 'group';
-});
+}
+
+$('start').addEventListener('change', updateGroupSize);
+window.addEventListener('pageshow', updateGroupSize);
+updateGroupSize();
 $('btnStart').onclick = () => {
   const mode = document.querySelector('input[name="players"]:checked').value;
   if (mode === 'group') {
